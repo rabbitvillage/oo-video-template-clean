@@ -1,0 +1,29 @@
+# 套件與打包結果（各自用 npm 安裝、cf 打包產生）
+node_modules/
+.cloudflare/
+.wrangler/
+dist/
+build/
+# 環境變數（只留範例）
+.env
+.env.*
+!.env.example
+# 這台電腦自己的資料：本機資料庫、模擬的 R2、截圖、實驗素材（不進版本控管）
+.local/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.bak
+*-backup*
+# Python 快取與虛擬環境（tools/wm-lab）
+__pycache__/
+*.pyc
+.venv/
+venv/
+.claude/*
+!.claude/launch.json
+# 做出來的應用程式（用 sh tools/build-wm-app.sh 產生）
+apps/*.app/
+# macOS 的資料夾設定檔
+.DS_Store

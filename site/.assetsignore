@@ -1,0 +1,3 @@
+# 上架時不要傳上去的檔案（寫法和 .gitignore 相同）
+# .DS_Store 是 macOS 自動產生的資料夾設定檔，和網站無關
+.DS_Store

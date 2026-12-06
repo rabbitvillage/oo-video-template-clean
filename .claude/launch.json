@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.mjs", "4173"],
+      "port": 4173
+    },
+    {
+      "name": "pikpak-stream",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/dav-serve.mjs", "4174"],
+      "port": 4174
+    },
+    {
+      "name": "site-real",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/dev.mjs", "4175"],
+      "port": 4175
+    }
+  ]
+}

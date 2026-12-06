@@ -1,0 +1,10 @@
+{
+  "name": "oo-video",
+  "private": true,
+  "type": "module",
+  "description": "OO影視站：網站檔案在 site/，這個檔案只用來記錄上架到 Cloudflare 需要的工具",
+  "devDependencies": {
+    "cf": "1.0.0-rc.2",
+    "wrangler": "^4.165.0"
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>管理｜OO影視站</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0b0c">
+  <!-- 換頁過渡的開關，和網站的頁面一致：少了它，從網站換到管理端時瀏覽器會中止過渡並回報一個錯誤 -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="icon" href="media/favicon.svg" type="image/svg+xml">
+  <!-- 和網站共用同一份樣式（顏色、字級、圓角、按鈕、側欄），管理端自己的部分在 admin.css -->
+  <link rel="stylesheet" href="css/glass.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body data-page="admin">
+  <aside class="side panel" id="side" aria-label="管理選單"></aside>
+  <main class="admin" id="view" aria-live="polite"></main>
+  <aside class="edit panel" id="edit" aria-label="編輯影片" hidden></aside>
+  <div id="modal-root"></div>
+
+  <noscript><p style="padding:40px;text-align:center">管理端需要開啟 JavaScript 才能使用。</p></noscript>
+
+  <script src="js/icons.js"></script>
+  <script src="js/seg.js"></script>
+  <script src="js/anilist-client.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

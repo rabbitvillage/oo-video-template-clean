@@ -1,0 +1,355 @@
+/* ==========================================================
+   播放頁
+   上面是播放區，下面是介紹。左右邊線和首頁的影片格線是同一組。
+   這一頁另外載入 glass.css（全站共用）和 home.css（區塊標題、一排影片、標籤、頁尾）。
+
+   影片有兩種形態，由資料決定，不是預設：
+     單支影片      沒有系列。只有標題、一行事實、按鈕、說明文案、標籤、檔案資訊。
+     系列中的一集  標題上方多一行「系列名 · 第 N 集」，說明文案下方多一排「同系列各集」。
+   ========================================================== */
+
+/* 從首頁點影片進來時，影片的圖會放大成播放區（換頁的形變過渡，開關在 glass.css 最下面，兩頁共用）。 */
+
+.watch { padding: var(--edge) var(--pad) 0 var(--content-left); }
+
+/* ---------- 播放區 ----------
+   上緣對齊側欄的上緣。比例固定 16:9；畫面不夠高時不再長高（標題要留在第一個畫面裡），
+   這時影片置中、兩側留黑。直式影片也是置中、兩側留黑。
+   由下往上疊三層：封面 → 播放器 → 說明（訪客、還沒有影片時）。 */
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 206px); border-radius: var(--r-box); overflow: hidden; background: #000; view-transition-name: player; }
+/* 劇院模式（影片開始播之後，見 watch.js 的 setTheater）：播放區改成影片本身的比例（--ar，寬除以高），
+   放大到整個畫面剛好放得下、左右置中：沒有黑邊，不用捲動就看得到整個畫面。標題與介紹在它下面。 */
+html.is-theater .stage { aspect-ratio: var(--ar, 1.7778); width: min(100%, calc((100dvh - 2 * var(--edge)) * var(--ar, 1.7778))); max-height: none; margin-inline: auto; }
+/* 劇院模式下的選單按鈕：不蓋在影片上。
+   影片開始播、選單收起來之後，按鈕縮成播放區左邊留白裡的一條細把手；
+   滑鼠移上去或鍵盤選到時，長回原本的按鈕（仍然在留白裡，不壓到影片）；按下去選單才展開。
+   選單開著的時候（side-off 拿掉；中等寬度是 side-open）就是原本的按鈕。
+   收起、長回都是同一顆按鈕在變形，不是換一顆。 */
+.side-toggle { transition: var(--t-ui), left var(--dur-3) var(--ease), top var(--dur-3) var(--ease), width var(--dur-3) var(--ease), height var(--dur-3) var(--ease), border-radius var(--dur-3) var(--ease); }
+html.vt-shift .side-toggle { view-transition-name: side-toggle; }   /* 進出劇院模式時，按鈕自己「縮過去」，不是和整個畫面一起淡掉 */
+html.is-theater.side-off:not(.side-open) .side-toggle { left: 21px; top: calc(var(--edge) + 12px); width: 6px; height: 44px; border-radius: 3px; color: transparent; background: rgba(255, 255, 255, .26); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.is-theater.side-off:not(.side-open) .side-toggle::before { content: ""; position: absolute; left: -21px; top: -12px; width: var(--pad); height: 68px; }   /* 好按的範圍：整條留白，不必對準那 6px */
+html.is-theater.side-off:not(.side-open) .side-toggle:is(:hover, :focus-visible)::before { left: -4px; top: -14px; }   /* 長回來之後範圍不變，滑鼠在邊上才不會一進一出地閃 */
+html.is-theater.side-off:not(.side-open) .side-toggle:is(:hover, :focus-visible) { left: 4px; top: calc(var(--edge) + 14px); width: 40px; height: 40px; border-radius: var(--r-ctl); color: var(--ink); background: rgba(24, 24, 26, .58); -webkit-backdrop-filter: blur(40px) saturate(150%); backdrop-filter: blur(40px) saturate(150%); }
+@media (hover: none) {   /* 觸控沒有「移上去」：把手維持細條，按一下直接展開選單 */
+  html.is-theater.side-off:not(.side-open) .side-toggle:hover:not(:focus-visible) { left: 21px; top: calc(var(--edge) + 12px); width: 6px; height: 44px; border-radius: 3px; color: transparent; background: rgba(255, 255, 255, .26); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* 按左右鍵時，播放區中央短暫出現的提示（前進 15 秒／後退 15 秒） */
+.stage__hint { position: absolute; left: 50%; top: 50%; z-index: 4; translate: -50% -50%; padding: 10px 18px; border-radius: 99px; background: rgba(20, 20, 22, .72); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: var(--t-body); font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; scale: .94; transition: opacity var(--dur-2) ease, scale var(--dur-2) var(--ease); }
+.stage__hint.is-on { opacity: 1; scale: 1; transition-duration: var(--dur-1); }
+/* 封面：單集縮圖或影片的一格畫面，排法和播放中的影片相同（完整顯示、不裁切），開始播放時畫面才不會跳一下。
+   橫幅（比 16:9 寬的宣傳圖）和程式畫的示意圖改成鋪滿播放區（is-fill） */
+.stage__cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--dur-3) ease, visibility 0s linear var(--dur-3); }
+.stage__cover.is-fill { object-fit: cover; }
+/* 封面讀到之後才淡入（真實影片的那一格畫面要等一下才讀得到），不會突然冒出來 */
+.stage__cover.is-ready { opacity: 1; }
+.stage.is-started .stage__cover { opacity: 0; visibility: hidden; }
+
+/* 播放器（Video.js 10）。官方開放的設定只有外框圓角、字體、主色；
+   控制列與中央播放鍵的圓角、底色，由 watch.js 在播放器自己的樣式區裡補上 */
+.stage__player { position: absolute; inset: 0; display: grid; }
+.stage__player :is(media-i18n, video-player) { display: contents; }
+/* 開始播放的那一刻，影片淡入、封面淡出（兩者交叉），不是突然從封面跳成影片 */
+.stage__player video { opacity: 0; transition: opacity var(--dur-3) ease; }
+.stage.is-started .stage__player video { opacity: 1; }
+.stage__player video-skin { display: block; width: 100%; height: 100%; min-height: 0;
+  --media-border-radius: var(--r-box);
+  --media-border-color: transparent;
+  --media-font-family: var(--font); }
+
+/* 說明：壓在封面上的兩行字（訪客看到「會員專屬」，還沒有影片時看到「尚未提供影片」） */
+.stage__msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; background: rgba(11, 11, 12, .5); text-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 0 24px rgba(0, 0, 0, .35); }
+.stage__msg strong { font-size: var(--t-body); font-weight: 600; }
+.stage__msg span { font-size: var(--t-small); color: var(--ink-on-image); }
+.stage__msg .btn { margin-top: 20px; text-shadow: none; }
+.stage__msg .btn--quiet { background: var(--fill-2); }
+
+/* ---------- 介紹區 ----------
+   和首頁的影片用同一組欄位：左邊（最右一欄以外）是主要內容，最右一欄是標籤。
+   每一樣東西各佔一列：這樣「標籤」兩個字和標題在同一條基線上，第一排標籤和一行事實在同一條基線上。
+   沒有的東西（例如單支影片沒有系列那一行）那一列的高度是 0。 */
+.about { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 24px; margin-top: 28px; }
+.about > * { grid-column: 1 / -2; min-width: 0; }
+.about__kicker { grid-row: 1; margin-bottom: 8px; font-size: var(--t-small); color: var(--ink-2); }
+.about__title { grid-row: 2; align-self: baseline; font-size: var(--t-hero); line-height: 1.2; text-wrap: balance; }
+/* 片名用 logo 時：logo 靠左下對齊，大小有上限（寬的 logo 受寬度限制，高的 logo 受高度限制） */
+.about__title--logo { line-height: 0; }
+.about__logo { display: block; width: auto; height: auto; max-width: min(360px, 100%); max-height: clamp(64px, 11vh, 96px); object-fit: contain; object-position: left bottom; }
+/* 第幾季第幾集與集名（真實影片才有）：寫在片名下面，和首頁主打區相同 */
+.about__ep { grid-row: 3; align-self: baseline; margin-top: 8px; font-size: var(--t-body); font-weight: 600; }
+.about__title--logo + .about__ep, .about__title--logo + .about__facts { margin-top: 14px; }
+.about__facts { grid-row: 4; align-self: baseline; margin-top: 8px; font-size: var(--t-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.about__ep + .about__facts { margin-top: 4px; }
+.about__actions { grid-row: 5; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.about__desc { grid-row: 6; }
+.about__label { grid-column: -2 / -1; grid-row: 2; align-self: baseline; font-size: var(--t-small); color: var(--ink-3); }
+/* 標籤從片名的下一行開始：有「第幾季第幾集」那一行就對齊它，沒有就對齊一行事實 */
+.taglist { grid-column: -2 / -1; grid-row: 4 / span 3; align-self: baseline; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; margin: 2px 0 0 -10px; }
+.about.has-ep .taglist { grid-row: 3 / span 4; }
+.taglist .tag { display: inline-flex; align-items: center; }
+/* 片長、畫質等資訊是讀到影片後才補上的：補上時淡入，不是突然出現 */
+.about__facts.is-fresh, .fileinfo__list.is-fresh, .eps .card__meta.is-fresh { animation: fade var(--dur-2) ease both; }
+
+/* 主按鈕：整顆是白色主要按鈕。看到一半時，還沒看的那一段（右邊）壓暗，亮的那一段就是進度。
+   按鈕上有兩組字疊在同一個位置：「播放／繼續播放」和「暫停」，切換時一上一下交替 */
+.resume { position: relative; isolation: isolate; display: inline-grid; place-items: center; overflow: hidden; min-width: 264px; font-variant-numeric: tabular-nums; }
+.resume::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 var(--at, 100%); background: rgba(0, 0, 0, .36); opacity: 0; transition: inset .25s linear, opacity var(--dur-2) ease; }
+.resume.has-progress::before { opacity: 1; }
+.resume__l { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; transition: opacity var(--dur-2) ease, translate var(--dur-2) var(--ease); }
+.resume[data-state="pause"] .resume__l[data-for="play"] { opacity: 0; translate: 0 -6px; }
+.resume:not([data-state="pause"]) .resume__l[data-for="pause"] { opacity: 0; translate: 0 6px; }
+
+/* 「已看過」：空心圓＝還沒看過，打勾＝已看過。兩個圖示疊在一起，切換時一個縮小淡出、一個放大淡入 */
+.btn--quiet { background: var(--fill); color: var(--ink); }
+@media (hover: hover) { .btn--quiet:hover { background: var(--fill-2); } }
+.seen[aria-pressed="true"] { background: var(--fill-2); }
+.seen__ic { position: relative; width: 16px; height: 16px; flex: none; }
+.seen__ic .ic { position: absolute; inset: 0; transition: opacity var(--dur-2) ease, scale var(--dur-2) var(--ease), color .15s ease; }
+.seen__ic .ic--ring { color: var(--ink-2); }
+.seen[aria-pressed="true"] .ic--ring, .seen:not([aria-pressed="true"]) .ic--check { opacity: 0; scale: .5; }
+
+/* 說明文案：最多三行，太長就在第三行的行尾收成「更多」。展開、收起時高度是變過去的（由 watch.js 處理） */
+.about__desc { position: relative; max-width: 640px; margin-top: 24px; overflow: hidden; color: var(--ink-2); line-height: 1.6; }
+.about__desc p { white-space: pre-line; }
+.about__desc.is-clamped p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.more { font-weight: 600; line-height: 1.6; color: var(--ink); transition: var(--t-ui); }
+.more:active { scale: .97; }
+.about__desc.is-clamped .more { position: absolute; right: 0; bottom: 0; padding-left: 40px; background: linear-gradient(to right, transparent, var(--bg) 32px); }
+.about__desc:not(.is-clamped) .more { display: block; margin-top: 4px; }
+/* 介紹來自 AniList 時的說明：AI 翻譯可能有錯、以官方公告為準；或維基百科的出處與授權 */
+.about__note { grid-row: 7; max-width: 640px; margin-top: 10px; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
+.about__note a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, .25); transition: var(--t-ui); }
+@media (hover: hover) { .about__note a:hover { color: var(--ink); text-decoration-color: currentColor; } }
+
+/* ---------- 標題下方的廣告橫幅（母版-FR-007，樣式在 home.css）：和下面「同系列各集」同樣的間距 ---------- */
+.spot-sec { margin-top: 56px; }
+
+/* ---------- 同系列各集（只有「系列中的一集」才有）：一排五張，更多的往右滑 ---------- */
+.eps { margin-top: 56px; }
+.eps .card { width: calc((100% - 96px) / 5); }
+.eps .thumb { aspect-ratio: 16 / 9; }
+/* 目前這一集：圖的內緣一圈白框 */
+.eps .card[aria-current] .thumb::after { content: ""; position: absolute; inset: 0; border: 2px solid #fff; border-radius: inherit; pointer-events: none; }
+.eps .card[aria-current] { cursor: default; }
+
+/* ---------- 檔案資訊：最技術的資訊放最下面 ---------- */
+.fileinfo { margin-top: 48px; padding: 0 var(--pad) 0 var(--content-left); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.fileinfo__in { display: inline-block; }
+.fileinfo__label { color: var(--ink-3); }
+.fileinfo__list { margin-top: 4px; color: var(--ink-2); }
+
+/* ---------- 推薦影片（FR-044）：這一頁最下面，和首頁的影片格線同一種排法（左右邊線也和上面對齊） ---------- */
+.recs { margin-top: 64px; }
+/* 最後一排排不滿時先不放（例如一排三張、卻有四張：只放三張），下面才不會缺一塊；至少留一排。
+   一排幾張由格線的寬度決定（側欄開或關、視窗大小都會變），所以照格線的寬度判斷，不用程式算。
+   推薦的順序是熱門的在前、隨機的在後，被收起來的是最後面隨機挑的那幾張。
+   側欄開關時一排的張數會變：多出來或收起來的卡片跟著整頁的形變過渡淡入淡出（它們各有自己的形變名字） */
+.recs .grid { container: recs / inline-size; }
+@media (min-width: 901px) {
+  @container recs (width >= 544px) and (width < 828px) { .recs .card:nth-child(2n + 3):nth-last-child(-n + 1), .recs .card:nth-child(2n + 3):nth-last-child(-n + 1) ~ .card { display: none; } }
+  @container recs (width >= 828px) and (width < 1112px) { .recs .card:nth-child(3n + 4):nth-last-child(-n + 2), .recs .card:nth-child(3n + 4):nth-last-child(-n + 2) ~ .card { display: none; } }
+  @container recs (width >= 1112px) and (width < 1396px) { .recs .card:nth-child(4n + 5):nth-last-child(-n + 3), .recs .card:nth-child(4n + 5):nth-last-child(-n + 3) ~ .card { display: none; } }
+  @container recs (width >= 1396px) and (width < 1680px) { .recs .card:nth-child(5n + 6):nth-last-child(-n + 4), .recs .card:nth-child(5n + 6):nth-last-child(-n + 4) ~ .card { display: none; } }
+  @container recs (width >= 1680px) and (width < 1964px) { .recs .card:nth-child(6n + 7):nth-last-child(-n + 5), .recs .card:nth-child(6n + 7):nth-last-child(-n + 5) ~ .card { display: none; } }
+  @container recs (width >= 1964px) { .recs .card:nth-child(7n + 8):nth-last-child(-n + 6), .recs .card:nth-child(7n + 8):nth-last-child(-n + 6) ~ .card { display: none; } }
+}
+@media (max-width: 900px) {   /* 手機：一排固定兩張（home.css） */
+  .recs .card:nth-child(2n + 3):nth-last-child(1) { display: none; }
+}
+
+/* ---------- 找不到影片 ---------- */
+.lost { padding: 96px var(--pad) 0 var(--content-left); }
+.lost h1 { font-size: var(--t-title); line-height: 1.3; }
+.lost p { margin-top: 8px; color: var(--ink-2); }
+.lost .btn { margin-top: 24px; }
+
+/* ----------------------------------------------------------
+   形變過渡（共同規則在 glass.css 最下面）
+   ---------------------------------------------------------- */
+/* 播放區：從首頁的影片圖放大過來時，飛在其他內容上面，並維持圓角。
+   變化前後的畫面都用「鋪滿外框、多的裁掉」的方式放進正在變形的外框：
+   外框比例不變時畫面跟著放大縮小；外框變寬、兩側多出黑邊時，畫面大小不變，只是黑邊慢慢露出來 */
+::view-transition-group(player) { z-index: 5; overflow: hidden; border-radius: var(--r-box); }
+::view-transition-old(player), ::view-transition-new(player) { height: 100%; object-fit: cover; }
+
+/* 側欄收合或展開（vt-shift）：每一塊各自「移過去」，字維持原本大小、靠左上對齊，不會被拉寬。
+   播放區只拿變化後的那一張去移動縮放：影片正在播的話，不會看到新舊兩格疊在一起 */
+html.vt-shift .about__kicker { view-transition-name: w-kicker; }
+html.vt-shift .about__title { view-transition-name: w-title; }
+html.vt-shift .about__ep { view-transition-name: w-epline; }
+html.vt-shift .about__facts { view-transition-name: w-facts; }
+html.vt-shift .about__actions { view-transition-name: w-actions; }
+html.vt-shift .about__desc { view-transition-name: w-desc; }
+html.vt-shift .about__label { view-transition-name: w-label; }
+html.vt-shift .taglist { view-transition-name: w-tags; }
+html.vt-shift .eps .sec__head h2 { view-transition-name: w-eps; }
+html.vt-shift .fileinfo__in { view-transition-name: w-file; }
+html.vt-shift .recs .sec__head h2 { view-transition-name: w-recs; }
+::view-transition-old(w-kicker), ::view-transition-new(w-kicker),
+::view-transition-old(w-epline), ::view-transition-new(w-epline),
+::view-transition-old(w-title), ::view-transition-new(w-title),
+::view-transition-old(w-facts), ::view-transition-new(w-facts),
+::view-transition-old(w-actions), ::view-transition-new(w-actions),
+::view-transition-old(w-desc), ::view-transition-new(w-desc),
+::view-transition-old(w-label), ::view-transition-new(w-label),
+::view-transition-old(w-tags), ::view-transition-new(w-tags),
+::view-transition-old(w-eps), ::view-transition-new(w-eps),
+::view-transition-old(w-file), ::view-transition-new(w-file),
+::view-transition-old(w-recs), ::view-transition-new(w-recs) { height: 100%; object-fit: none; object-position: left top; }
+html.vt-shift::view-transition-old(player) { display: none; }
+html.vt-shift::view-transition-new(player) { animation: none; }
+/* 視窗開關時（vt-flat）各集的卡片不各自移動，和首頁的卡片一致；被左右捲動過的那一排也是 */
+html.vt-flat .eps .card { view-transition-name: none !important; }
+
+/* ---------- 手機寬度：同樣的順序直向排列，播放區貼齊螢幕寬度，標籤排在說明文案下面 ---------- */
+@media (max-width: 900px) {
+  .watch { padding: env(safe-area-inset-top, 0px) 0 0; }
+  .stage { max-height: none; border-radius: 0; }
+  /* 手機：播放區貼齊螢幕，高度最多到整個畫面（直式影片會長高，橫式維持原樣） */
+  html.is-theater .stage { width: min(100%, calc(100dvh * var(--ar, 1.7778))); }
+  /* 沒有留白可以放：把手貼在影片的左緣上（6px 寬），長回來時也靠著左緣 */
+  html.is-theater.side-off:not(.side-open) .side-toggle { left: 5px; top: 14px; }
+  html.is-theater.side-off:not(.side-open) .side-toggle::before { left: -5px; top: -14px; width: 28px; height: 72px; }
+  html.is-theater.side-off:not(.side-open) .side-toggle:is(:hover, :focus-visible)::before { left: -8px; top: -16px; }
+  html.is-theater.side-off:not(.side-open) .side-toggle:is(:hover, :focus-visible) { left: 8px; top: 16px; }
+  .stage__player video-skin { --media-border-radius: 0; }
+  ::view-transition-group(player) { border-radius: 0; }
+  .about { display: block; margin-top: 20px; padding: 0 var(--pad); }
+  .about__actions { flex-wrap: nowrap; }
+  .resume { flex: 1; min-width: 0; }
+  .about__label { margin-top: 28px; }
+  .taglist { margin-top: 2px; }
+  .eps { margin-top: 48px; }
+  .eps .card { width: 168px; }
+  .fileinfo { margin-top: 40px; }
+  .recs { margin-top: 56px; }
+  .lost { padding-top: 72px; }
+}
+/* 按鈕縮成把手的過程中，圖示維持原本的大小、被框裁掉，不會被壓扁 */
+::view-transition-group(side-toggle) { overflow: clip; border-radius: 6px; }
+::view-transition-old(side-toggle), ::view-transition-new(side-toggle) { width: 100%; height: 100%; object-fit: none; object-position: center; }
+
+/* ---------- 直播頁（live.html）----------
+   版面和上面影片的播放頁完全共用，多的只有這一行：最上面那行小字是紅點加「直播中 · 主播暱稱」（紅點的樣式在 glass.css） */
+.about__kicker--live { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+/* 直播的清單頁（live.html 沒有指定哪一場）：這一頁最上面就是標題，不像首頁前面有輪播，所以離上緣近一點 */
+.sec.lives { margin-top: 40px; }
+
+/* ---------- 直播頁右側的聊天室 ----------
+   一塊浮在右邊的半透明面板，和左邊的側欄對稱：同樣的上下邊距、材質與圓角，固定在畫面上。
+   有聊天室時（html.has-chat），播放區與下面的內容讓出右邊的位置；劇院模式照常運作，播放區在剩下的寬度裡放到最大。
+   訊息沒有泡泡、沒有外框，一則一列，新的在最下面。白色主要按鈕整頁還是只有「觀看直播」，送出是輸入框右邊的小按鈕。 */
+:root { --chat-w: 320px; }
+html.has-chat .watch, html.has-chat .sec.eps { padding-right: calc(var(--edge) + var(--chat-w) + var(--pad)); }
+.chat { position: fixed; right: var(--edge); top: var(--edge); bottom: var(--edge); width: var(--chat-w); z-index: 40; display: flex; flex-direction: column; padding: 16px 12px 12px; view-transition-name: chat; }
+.chat__head { display: flex; align-items: baseline; gap: 10px; height: 36px; padding: 0 8px; margin-bottom: 8px; }
+.chat__head h2 { font-size: var(--t-brand); line-height: 36px; }
+.chat__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 14px; padding: 0 8px 14px; }
+.chat__list::-webkit-scrollbar { display: none; }
+.chat__list > :first-child { margin-top: auto; }   /* 訊息還不多的時候，靠在下面（貼著輸入框） */
+.chat__empty { font-size: var(--t-small); color: var(--ink-3); }
+.msg { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.msg .avatar { margin: 1px 0 0; }
+.msg__name { display: flex; align-items: center; gap: 6px; font-size: var(--t-small); color: var(--ink-2); line-height: 1.4; }
+.msg__name small { font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 99px; background: var(--fill-2); color: var(--ink); }
+.msg__text { margin-top: 1px; line-height: 1.5; overflow-wrap: anywhere; }
+/* 新的一則從下面浮上來；被刪掉的那一則淡出去（畫面不會瞬間跳一下） */
+.msg.is-new { animation: msg-in var(--dur-3) var(--ease) both; }
+.msg.is-out { animation: msg-out var(--dur-2) ease both; }
+@keyframes msg-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes msg-out { to { opacity: 0; } }
+/* 管理員才有的「刪除這一則」：滑鼠移到那一則上才出現；要按兩次，第一次變紅 */
+.msg__del { position: absolute; right: -4px; top: -4px; width: 28px; height: 28px; opacity: 0; background: rgba(24, 24, 26, .9); }
+.msg__del .ic { width: 14px; height: 14px; }
+.msg:hover .msg__del, .msg__del:focus-visible, .msg__del.is-armed { opacity: 1; }
+.msg__del.is-armed { color: #ff6961; }
+/* 輸入框上面的一行小字：連線狀態、沒送出去的原因 */
+.chat__note { padding: 0 8px 8px; font-size: var(--t-small); color: var(--ink-2); animation: fade var(--dur-2) ease both; }
+.chat__form { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 4px 4px 12px; border-radius: var(--r-ctl); background: var(--fill); transition: background-color .15s ease; }
+.chat__form:focus-within { background: var(--fill-2); }
+.chat__form input { flex: 1; min-width: 0; height: 36px; background: none; border: 0; outline: 0; }
+.chat__form input::placeholder { color: var(--ink-3); }
+.chat__send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-sm); color: var(--ink-2); transition: var(--t-ui); }
+.chat__send:hover { color: var(--ink); }
+.chat__send:active { scale: .92; }
+.chat__send:disabled { color: var(--ink-4); cursor: default; scale: 1; }
+.chat__send .ic { width: 18px; height: 18px; }
+/* 訪客：輸入的地方換成一顆「登入後才能發言」 */
+.chat__form--guest { padding: 4px; background: none; }
+.chat__form--guest .btn { flex: 1; height: 40px; }
+@media (prefers-reduced-transparency: reduce) { .msg__del { background: #1c1c1e; } }
+/* 窄的畫面（手機、把視窗拉窄）：放不下左右並排，聊天室改成接在節目資料下面的一塊，高度固定、裡面自己捲 */
+@media (max-width: 1100px) {
+  html.has-chat .watch, html.has-chat .sec.eps { padding-right: var(--pad); }
+  .chat { position: static; width: auto; height: min(70vh, 560px); margin: 32px var(--pad) 0 var(--content-left); }
+}
+/* 有聊天室時中間變窄：「其他正在播的直播」一排放三張（原本五張會窄到第二行字要換行） */
+@media (min-width: 1101px) { html.has-chat .eps .card { width: calc((100% - 48px) / 3); } }
+
+/* ---------- 直播頁：標題右邊的資訊區（FR-035）----------
+   標題那一塊照舊在左邊（直播中、節目名稱、人數、主按鈕），右邊原本空著的地方放「主播」與「這場直播」兩塊。
+   不加外框與底色，和上面影片播放頁右邊的「標籤」同一種寫法：一行小字的標題，下面是內容。
+   右邊夠寬時兩塊並排，不夠寬（例如側欄打開）就上下疊；更窄的畫面整個資訊區接在標題下面。 */
+.about--live { grid-template-columns: minmax(260px, 4fr) minmax(0, 7fr); column-gap: 56px; }
+.about--live > * { grid-column: auto; grid-row: auto; }
+.about__main { display: grid; align-content: start; min-width: 0; }
+.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px 48px; align-content: start; min-width: 0; padding-top: 2px; }
+.info__sec { min-width: 0; }
+.info__label { margin-bottom: 12px; font-size: var(--t-small); font-weight: 400; color: var(--ink-3); }
+.host { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.host__avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--fill-2); font-size: 18px; font-weight: 600; }
+.host__name { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.host__name small { flex: none; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 99px; background: var(--fill-2); font-weight: 400; }
+.host__meta { margin-top: 2px; font-size: var(--t-small); color: var(--ink-2); }
+.info__text { margin-top: 14px; color: var(--ink-2); line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.info__label + .info__text { margin-top: 0; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin-top: 14px; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.info__label + .facts { margin-top: 0; }
+.facts dt { color: var(--ink-3); }
+.facts dd { color: var(--ink); }
+.facts [hidden] { display: none; }
+@media (max-width: 900px) {
+  .about--live { grid-template-columns: minmax(0, 1fr); }
+  .info { margin-top: 32px; }
+}
+
+/* ---------- 直播頁：彈幕（FR-035）----------
+   蓋在播放器畫面上的一層字，只用上面三分之二，下面留給播放器的按鈕；不擋滑鼠（點畫面照樣是暫停、播放）。
+   它是 <video-skin> 的子元素，所以播放器進全螢幕時也在裡面。字的大小跟著畫面寬度走（cqi 是這一層寬度的百分之一）。
+   每一則的位置與飛行由 live.js 的 fly() 設定；關掉時整層淡出。 */
+.danmaku { position: absolute; inset: 0 0 34% 0; overflow: hidden; pointer-events: none; container-type: inline-size; transition: opacity var(--dur-2) ease; }
+.danmaku.is-off { opacity: 0; }
+/* .ass 字幕的畫布（js/subs.js，FR-040）：位置與大小由字幕元件跟著影片算好寫在元素上；開關字幕時淡入淡出，影片開始播之前不顯示。
+   圖片字幕（PGS，js/pgs.js，母版-FR-008）用另一層畫布 .subs--pgs，位置與大小由 pgs.js 跟著影片算 */
+.subs { position: absolute; pointer-events: none; transform-origin: 50% 0; transition: opacity var(--dur-2) ease, scale var(--dur-2) var(--ease); }
+.subs.is-off, .stage:not(.is-started) .subs { opacity: 0; }
+/* 控制列出現時：以上緣為準等比例縮小（--lift 由 js/subs.js 算），下方的字幕移到控制列上面 */
+.subs.is-lifted { scale: var(--lift, 1); }
+@media (prefers-reduced-motion: reduce) { .subs { transition: opacity var(--dur-2) ease; } }
+/* 字幕要等的時候的小提示（js/subs.js，母版-FR-008）：「字幕準備中…」「字幕暫時無法顯示　再試一次」。
+   在播放區下方正中間、控制列上面；和播放器的選單同一種半透明底。出現、消失、換字都是淡過去的（往上浮 4px） */
+.subs-note { position: absolute; left: 50%; bottom: 76px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 8px 14px;
+  border-radius: var(--r-ctl); background: rgba(24, 24, 26, .58); -webkit-backdrop-filter: blur(40px) saturate(150%); backdrop-filter: blur(40px) saturate(150%);
+  color: var(--ink); font-size: var(--t-small); line-height: 1.4; white-space: nowrap; pointer-events: none;
+  opacity: 0; translate: -50% 4px; transition: opacity var(--dur-2) ease, translate var(--dur-2) var(--ease); }
+.subs-note.is-on { opacity: 1; translate: -50% 0; }
+.subs-note[hidden] { display: none; }
+.subs-note__spin { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .25); border-top-color: rgba(255, 255, 255, .85); animation: subs-spin .9s linear infinite; }
+@keyframes subs-spin { to { rotate: 360deg; } }
+.subs-note__retry { pointer-events: auto; margin: -4px -6px -4px 0; padding: 4px 8px; border-radius: var(--r-sm); background: var(--fill-2); font-weight: 600; transition: var(--t-ui); }
+.subs-note__retry:hover { background: rgba(255, 255, 255, .2); }
+.subs-note__retry:active { scale: .96; }
+@media (max-width: 600px) { .subs-note { bottom: 60px; } }
+@media (prefers-reduced-motion: reduce) { .subs-note { translate: -50% 0; transition: opacity var(--dur-2) ease; } .subs-note__spin { animation-duration: 2.4s; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .subs-note { background: #1c1c1e; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.dm { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(15px, 2.2cqi, 30px); font-weight: 600; line-height: 1.55; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .75), 0 0 1px rgba(0, 0, 0, .9); will-change: transform; }
+.dm small { margin-right: .4em; padding: .1em .6em; border-radius: 99px; background: rgba(255, 255, 255, .22); font-size: .55em; font-weight: 600; vertical-align: .22em; text-shadow: none; }
+/* 開關：在聊天室標題的右邊。樣子和管理端的開關相同（綠色是開著） */
+.chat__head { align-items: center; }
+.chat__dm { display: flex; align-items: center; gap: 8px; margin-left: auto; height: 36px; padding: 0 4px; border-radius: var(--r-sm); font-size: var(--t-small); color: var(--ink-2); transition: var(--t-ui); }
+.chat__dm:hover { color: var(--ink); }
+.chat__dm .switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: 99px; background: var(--fill-2); transition: background-color var(--dur-2) ease; }
+.chat__dm .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); transition: translate var(--dur-2) var(--ease); }
+.chat__dm[aria-checked="true"] .switch { background: #30d158; }
+.chat__dm[aria-checked="true"] .switch::after { translate: 16px 0; }
+.chat__dm:active .switch { scale: .94; }

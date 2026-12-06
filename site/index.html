@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OO影視站</title>
+  <meta name="description" content="只放自己拍的影片。註冊會員後即可觀看全部內容。">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>
+    // 先套用上次「側欄收合」的狀態，避免載入時畫面跳一下
+    try { if (localStorage.getItem('oo.side') === 'off') document.documentElement.classList.add('side-off'); } catch (e) {}
+    // 記下「頁面已經畫出來過一次」：片庫資料到的時候，如果留位已經被看到，內容就用淡入的（見 js/shell.js）
+    requestAnimationFrame(function () { window.OO_PAINTED = true; });
+  </script>
+  <!-- 換頁過渡的開關（首頁 ↔ 播放頁）。直接寫在這裡、不放在樣式檔：
+       瀏覽器在樣式檔還沒載入完之前就可能先檢查這個開關，那時查不到就會放棄這一次的換頁過渡 -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="icon" href="media/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/glass.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body data-page="home">
+  <button class="side-toggle" id="side-toggle" type="button" aria-controls="side"></button>
+  <!-- 載入中的留位（.skel）：片庫資料還沒到之前先把位置佔好，資料到了由 shell.js、home.js 整個換成真正的內容 -->
+  <aside class="side panel" id="side"><div class="skel skel--side" aria-hidden="true"><span class="skel__line"></span><span class="skel__line"></span><span class="skel__line"></span><span class="skel__line"></span><span class="skel__line"></span></div></aside>
+
+  <div class="main">
+    <main id="app"><div class="skel" aria-hidden="true">
+      <div class="hero"></div>
+      <section class="sec">
+        <div class="sec__head"><span class="skel__line skel__line--title"></span></div>
+        <div class="grid"><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div><div class="card"><div class="thumb"></div><span class="skel__line"></span><span class="skel__line skel__line--short"></span></div></div>
+      </section>
+    </div></main>
+    <div id="hold" aria-hidden="true"></div>
+    <footer class="foot"><span>© 2026 OO影視站</span></footer>
+  </div>
+
+  <nav class="dock panel" id="dock" aria-label="主選單"></nav>
+  <div id="modal-root"></div>
+
+  <noscript><p style="padding:40px;text-align:center">這個網站需要開啟 JavaScript 才能顯示。</p></noscript>
+
+  <script src="js/scenes.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- 片庫資料的入口：有後台時是真實影片，沒有後台時是空的（改用下一行的示範資料） -->
+  <script src="api/catalog.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/seg.js"></script>
+  <script src="js/shell.js"></script>
+  <!-- 流量統計（母版-FR-006）：有後台時把「看了這一頁」送給後台；示範資料的網站不送 -->
+  <script src="js/stats.js"></script>
+  <!-- 廣告版位（母版-FR-007）：主打區下方的橫幅、影片格子裡的贊助卡片；沒有設定廣告時什麼都不畫 -->
+  <script src="js/spots.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

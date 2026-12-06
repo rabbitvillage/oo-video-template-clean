@@ -1,0 +1,10 @@
+{
+  "name": "oo-video-dav-test",
+  "private": true,
+  "type": "module",
+  "description": "測試用：確認 Cloudflare 的機房連不連得到 PikPak。工具本身裝在專案根目錄的 node_modules，這個檔案只是宣告要用哪一個。",
+  "devDependencies": {
+    "cf": "1.0.0-beta.14",
+    "wrangler": "^4.161.0"
+  }
+}

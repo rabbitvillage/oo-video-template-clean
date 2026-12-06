@@ -1,0 +1,9 @@
+{
+  "_說明": "檢查用的假設定（tests/stream-inputs.mjs 用）：服務名稱是 oo-video，所以即時輸入叫 oo-video-live-01、02…。不是任何正式站",
+  "name": "oo-video",
+  "domain": "",
+  "d1": { "name": "", "id": "" },
+  "r2": "",
+  "cloudflareAccount": "",
+  "appId": ""
+}

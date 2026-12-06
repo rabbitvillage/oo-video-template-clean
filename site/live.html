@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OO影視站</title>
+  <meta name="description" content="只放自己拍的影片。註冊會員後即可觀看全部內容。">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>
+    // 先套用上次「側欄收合」的狀態，避免載入時畫面跳一下
+    try { if (localStorage.getItem('oo.side') === 'off') document.documentElement.classList.add('side-off'); } catch (e) {}
+  </script>
+  <!-- 換頁過渡的開關（首頁 ↔ 直播頁）。直接寫在這裡、不放在樣式檔：
+       瀏覽器在樣式檔還沒載入完之前就可能先檢查這個開關，那時查不到就會放棄這一次的換頁過渡 -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="icon" href="media/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/glass.css">
+  <!-- 直播頁的版面和影片的播放頁是同一套：home.css 有區塊標題與一排可以左右滑的卡片，watch.css 有播放區與下面的介紹 -->
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/watch.css">
+  <!-- 從首頁進來時，要等這一頁的內容排好才開始「直播的圖放大成播放區」的過渡（見最下面的 #page-ready） -->
+  <link rel="expect" href="#page-ready" blocking="render">
+  <!-- 播放器：和影片的播放頁同一個（Video.js 10，開源，放在自己的網站裡） -->
+  <script type="module" src="vendor/videojs/player.js"></script>
+</head>
+<body data-page="live">
+  <button class="side-toggle" id="side-toggle" type="button" aria-controls="side"></button>
+  <aside class="side panel" id="side"></aside>
+
+  <div class="main">
+    <main id="app"></main>
+    <footer class="foot"><span>© 2026 OO影視站</span></footer>
+  </div>
+
+  <nav class="dock panel" id="dock" aria-label="主選單"></nav>
+  <div id="modal-root"></div>
+
+  <noscript><p style="padding:40px;text-align:center">這個網站需要開啟 JavaScript 才能顯示。</p></noscript>
+
+  <script src="js/scenes.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- 片庫資料的入口：正在播的直播清單也在裡面（streams） -->
+  <script src="api/catalog.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/seg.js"></script>
+  <script src="js/shell.js"></script>
+  <!-- 流量統計（母版-FR-006）：看了這一頁、開始看直播、看了多久；要排在 live.js 前面 -->
+  <script src="js/stats.js"></script>
+  <script src="js/skin.js"></script>
+  <script src="js/live.js"></script>
+  <i id="page-ready" hidden></i>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OO影視站</title>
+  <meta name="description" content="只放自己拍的影片。註冊會員後即可觀看全部內容。">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>
+    // 先套用上次「側欄收合」的狀態，避免載入時畫面跳一下
+    try { if (localStorage.getItem('oo.side') === 'off') document.documentElement.classList.add('side-off'); } catch (e) {}
+  </script>
+  <!-- 換頁過渡的開關（首頁 ↔ 播放頁）。直接寫在這裡、不放在樣式檔：
+       瀏覽器在樣式檔還沒載入完之前就可能先檢查這個開關，那時查不到就會放棄這一次的換頁過渡 -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="icon" href="media/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/glass.css">
+  <!-- home.css 裡有這一頁也會用到的樣式：區塊標題、一排可以左右滑的影片、標籤、頁尾 -->
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/watch.css">
+  <!-- 從首頁進來時，要等這一頁的內容排好才開始「影片圖放大成播放器」的過渡（見最下面的 #page-ready） -->
+  <link rel="expect" href="#page-ready" blocking="render">
+  <!-- 播放器：Video.js 10（開源），已打包成一個檔案放在自己的網站裡，不會連到別的網站。更新方式見 tools/vendor-videojs.mjs -->
+  <script type="module" src="vendor/videojs/player.js"></script>
+</head>
+<body data-page="watch">
+  <button class="side-toggle" id="side-toggle" type="button" aria-controls="side"></button>
+  <aside class="side panel" id="side"></aside>
+
+  <div class="main">
+    <main id="app"></main>
+    <footer class="foot"><span>© 2026 OO影視站</span></footer>
+  </div>
+
+  <nav class="dock panel" id="dock" aria-label="主選單"></nav>
+  <div id="modal-root"></div>
+
+  <noscript><p style="padding:40px;text-align:center">這個網站需要開啟 JavaScript 才能顯示。</p></noscript>
+
+  <script src="js/scenes.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- 片庫資料的入口：有後台時是真實影片，沒有後台時是空的（改用下一行的示範資料） -->
+  <script src="api/catalog.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/seg.js"></script>
+  <script src="js/shell.js"></script>
+  <!-- 流量統計（母版-FR-006）：看了這一頁、開始播放、看了多久；要排在 watch.js 前面（播放器建好時要用它） -->
+  <script src="js/stats.js"></script>
+  <script src="js/skin.js"></script>
+  <!-- .ass 字幕（FR-040）：這支影片有字幕時，按下播放才載入字幕元件與字型 -->
+  <script src="js/subs.js"></script>
+  <!-- 廣告版位（母版-FR-007）：標題下方的橫幅、推薦影片裡的贊助卡片；沒有設定廣告時什麼都不畫 -->
+  <script src="js/spots.js"></script>
+  <script src="js/watch.js"></script>
+  <i id="page-ready" hidden></i>
+</body>
+</html>
